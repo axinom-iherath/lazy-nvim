@@ -1,7 +1,7 @@
 local opt = vim.opt
 
 opt.relativenumber = false
-opt.colorcolumn = "100"
+opt.colorcolumn = "80"
 
 -- Root dir for <leader><space> etc. When no file is open (dashboard / empty
 -- buffer), use the folder nvim was started in instead of searching upward for

@@ -41,3 +41,48 @@ vim.keymap.set({ "n", "x" }, "<leader>fy", function()
   vim.fn.setreg("+", loc)
   vim.notify("Copied " .. loc)
 end, { desc = "Copy File Location" })
+
+-- Look up the word under the cursor (or the selection) on DevDocs, scoped to the
+-- buffer's language, e.g. `::view-transition-group` in SCSS -> "css view-transition-group".
+-- <leader>K is LazyVim's Keywordprg, so this lives in the search group instead.
+local devdocs_scope = {
+  css = "css",
+  scss = "css",
+  less = "css",
+  html = "html",
+  javascript = "javascript",
+  javascriptreact = "react",
+  typescript = "typescript",
+  typescriptreact = "react",
+  lua = "lua",
+  go = "go",
+  python = "python",
+  rust = "rust",
+  dart = "dart",
+  sh = "bash",
+  bash = "bash",
+}
+vim.keymap.set({ "n", "x" }, "<leader>sK", function()
+  local query
+  if vim.fn.mode():match("[vV\22]") then
+    query = table.concat(vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."), { type = vim.fn.mode() }), " ")
+    vim.cmd("normal! \27") -- leave visual mode
+  elseif devdocs_scope[vim.bo.filetype] == "css" then
+    -- Hyphens are part of CSS names (view-transition-group, animation-duration).
+    local isk = vim.bo.iskeyword
+    vim.bo.iskeyword = isk .. ",-"
+    query = vim.fn.expand("<cword>")
+    vim.bo.iskeyword = isk
+  else
+    query = vim.fn.expand("<cword>")
+  end
+  query = vim.trim(query)
+  if query == "" then
+    return vim.notify("Nothing to look up", vim.log.levels.WARN)
+  end
+  local scope = devdocs_scope[vim.bo.filetype]
+  if scope then
+    query = scope .. " " .. query
+  end
+  vim.ui.open("https://devdocs.io/#q=" .. vim.uri_encode(query))
+end, { desc = "Search DevDocs" })

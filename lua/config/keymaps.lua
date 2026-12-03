@@ -126,3 +126,10 @@ end, { desc = "Search DevDocs" })
 vim.keymap.set({ "n", "t" }, [[<c-\>]], function()
   Snacks.terminal.focus(nil, { cwd = LazyVim.root() })
 end, { desc = "Terminal (Root Dir)" })
+
+-- Pin the LSP references of the symbol under the cursor so they stay highlighted
+-- while scrolling (Snacks.words clears its highlight as soon as the cursor moves off).
+-- Press again on a pinned reference to unpin. See lua/utils/pin_references.lua.
+vim.keymap.set("n", "<leader>cH", function()
+  require("utils.pin_references").toggle()
+end, { desc = "Pin/Unpin References" })

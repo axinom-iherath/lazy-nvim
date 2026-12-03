@@ -5,7 +5,8 @@ return {
       vim.treesitter.language.register("starlark", "tiltfile")
     end,
     opts = {
-      ensure_installed = { "graphql", "ledger", "starlark", "dart", "proto" },
+      -- blade: Laravel templates (replaces the archived vim-blade; Neovim detects the filetype itself)
+      ensure_installed = { "graphql", "ledger", "starlark", "dart", "proto", "blade" },
     },
   },
 }

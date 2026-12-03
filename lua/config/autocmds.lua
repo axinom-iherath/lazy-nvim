@@ -26,9 +26,14 @@ vim.api.nvim_create_autocmd("FileType", {
   desc = "Tiltfile commentstring",
 })
 
+-- Mapped to <leader>fP in keymaps.lua
 vim.api.nvim_create_user_command("CopyPath", function()
   local full_path = vim.fn.expand("%:p")
+  if full_path == "" then
+    return vim.notify("Buffer has no file", vim.log.levels.WARN)
+  end
   vim.fn.setreg("+", full_path)
+  vim.notify("Copied " .. full_path)
 end, { desc = "Copy the current file's absolute path" })
 
 -- restore cursor after exiting nvim

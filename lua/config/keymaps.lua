@@ -20,6 +20,9 @@ vim.keymap.set(
 
 vim.keymap.set("n", "<leader>cL", "<cmd>LspRestart<cr>", { silent = true })
 
+-- Copy the current file's absolute path (:CopyPath is defined in autocmds.lua)
+vim.keymap.set("n", "<leader>fP", "<cmd>CopyPath<cr>", { desc = "Copy File Path" })
+
 -- Copy the code location to the clipboard, e.g. to paste into a prompt:
 --   normal: /abs/path/file.lua:12:5     visual: /abs/path/file.lua:12-20
 vim.keymap.set({ "n", "x" }, "<leader>fy", function()

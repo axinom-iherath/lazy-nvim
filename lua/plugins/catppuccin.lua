@@ -10,7 +10,20 @@ return {
       float = {
         transparent = true,
       },
-      auto_integrations = true,
+      -- Catppuccin defaults this to true, which scans every installed plugin on each
+      -- startup (~14ms). The integrations are listed explicitly below instead.
+      auto_integrations = false,
+      -- Integrations for installed plugins that neither catppuccin's defaults nor
+      -- LazyVim's catppuccin spec enable. LazyVim already covers aerial, blink, flash,
+      -- gitsigns, grug-far, mason, mini, neotest, noice, snacks, trouble, which-key...
+      integrations = {
+        dap = true,
+        dap_ui = true,
+        harpoon = true,
+        neogit = true,
+        octo = true,
+        render_markdown = true,
+      },
     },
   },
   {

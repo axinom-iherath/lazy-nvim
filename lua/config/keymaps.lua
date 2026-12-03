@@ -42,6 +42,36 @@ vim.keymap.set({ "n", "x" }, "<leader>fy", function()
   vim.notify("Copied " .. loc)
 end, { desc = "Copy File Location" })
 
+-- Copy the selection with its location, as a fenced code block:
+--   /abs/path/file.scss:40-45
+--   ```scss
+--   <selected text>
+--   ```
+-- Unlike <leader>fy, this includes the text itself, so unsaved edits come along.
+vim.keymap.set("x", "<leader>fY", function()
+  local path = vim.fn.expand("%:p")
+  if path == "" then
+    path = "[No Name]"
+  end
+  local mode = vim.fn.mode()
+  local s, e = vim.fn.line("v"), vim.fn.line(".")
+  if s > e then
+    s, e = e, s
+  end
+  local lines = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."), { type = mode })
+  vim.cmd("normal! \27") -- leave visual mode
+  local text = table.concat(lines, "\n")
+  -- Use a fence longer than any run of backticks in the text, so it can't close early.
+  local longest = 2
+  for run in text:gmatch("`+") do
+    longest = math.max(longest, #run)
+  end
+  local fence = string.rep("`", longest + 1)
+  local loc = s == e and ("%s:%d"):format(path, s) or ("%s:%d-%d"):format(path, s, e)
+  vim.fn.setreg("+", ("%s\n%s%s\n%s\n%s\n"):format(loc, fence, vim.bo.filetype, text, fence))
+  vim.notify(("Copied %s with %d line%s"):format(loc, #lines, #lines == 1 and "" or "s"))
+end, { desc = "Copy Selection with Location" })
+
 -- Look up the word under the cursor (or the selection) on DevDocs, scoped to the
 -- buffer's language, e.g. `::view-transition-group` in SCSS -> "css view-transition-group".
 -- <leader>K is LazyVim's Keywordprg, so this lives in the search group instead.

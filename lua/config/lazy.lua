@@ -31,8 +31,8 @@ require("lazy").setup({
       -- disable some rtp plugins
       disabled_plugins = {
         "gzip",
-        "matchit",
-        "matchparen",
+        "matchit", -- replaced by vim-matchup
+        "matchparen", -- replaced by vim-matchup
         "netrwPlugin",
         "tarPlugin",
         "tohtml",

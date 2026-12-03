@@ -119,3 +119,10 @@ vim.keymap.set({ "n", "x" }, "<leader>sK", function()
   end
   vim.ui.open("https://devdocs.io/#q=" .. vim.uri_encode(query))
 end, { desc = "Search DevDocs" })
+
+-- Floating terminal on <c-\> (was toggleterm). Same terminal as LazyVim's <c-/>:
+-- opens/focuses the root-dir terminal, hides it when already in it. 2<c-\> opens a second one.
+-- <C-\><C-n> still leaves terminal mode, since Neovim handles that pair itself.
+vim.keymap.set({ "n", "t" }, [[<c-\>]], function()
+  Snacks.terminal.focus(nil, { cwd = LazyVim.root() })
+end, { desc = "Terminal (Root Dir)" })

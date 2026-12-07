@@ -1,3 +1,23 @@
+-- LazyVim's ]] / [[ / <a-n> / <a-p> (Snacks.words reference jumps) are only mapped when
+-- `Snacks.words.is_enabled()` is true, but LazyVim checks the *current* buffer instead
+-- of the one the LSP is attaching to. A file the server attaches to while another
+-- buffer is focused (picker, codediff explorer, oil...) never got the mapping, so ]]
+-- fell back to Vim's built-in section motion (jump to end of file). Same keys, but
+-- checking the right buffer.
+local function reference_key(lhs, count, cycle, desc)
+  return {
+    lhs,
+    function()
+      Snacks.words.jump(count * vim.v.count1, cycle)
+    end,
+    has = "documentHighlight",
+    desc = desc,
+    enabled = function(buf)
+      return Snacks.words.is_enabled({ buf = buf })
+    end,
+  }
+end
+
 return {
   {
     "neovim/nvim-lspconfig",
@@ -11,6 +31,14 @@ return {
         exclude = { "typescript", "typescriptreact", "vue", "dart" },
       },
       servers = {
+        ["*"] = {
+          keys = {
+            reference_key("]]", 1, false, "Next Reference"),
+            reference_key("[[", -1, false, "Prev Reference"),
+            reference_key("<a-n>", 1, true, "Next Reference"),
+            reference_key("<a-p>", -1, true, "Prev Reference"),
+          },
+        },
         cssls = {},
         cssmodules_ls = {},
         yamlls = {

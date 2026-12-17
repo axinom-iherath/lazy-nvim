@@ -30,14 +30,15 @@ local function codediff_pick_commits()
   })
 end
 
--- Step through the current branch's commits (oldest first) that aren't on the
--- default branch (origin/HEAD, e.g. origin/master). A branch with no commits of
--- its own yet shows its uncommitted changes instead.
-local function codediff_branch_history()
-  local function git(dir, args)
-    local res = vim.system(vim.list_extend({ "git", "-C", dir }, args), { text = true }):wait()
-    return res.code == 0 and vim.trim(res.stdout) or nil
-  end
+local function git(dir, args)
+  local res = vim.system(vim.list_extend({ "git", "-C", dir }, args), { text = true }):wait()
+  return res.code == 0 and vim.trim(res.stdout) or nil
+end
+
+-- The current branch's repo, its default branch (origin/HEAD, e.g.
+-- origin/master), how many commits HEAD has that it doesn't, and whether there
+-- are uncommitted changes. Notifies and returns nil when there's nothing to use.
+local function branch_info()
   -- Same repo CodeDiff uses: the current file's, else cwd's.
   local file = vim.api.nvim_buf_get_name(0)
   local dir = file ~= "" and vim.uv.fs_stat(file) and vim.fs.dirname(file) or vim.fn.getcwd()
@@ -56,17 +57,46 @@ local function codediff_branch_history()
     return
   end
   local count = tonumber(git(root, { "rev-list", "--count", base .. "..HEAD" }) or "0")
-  if count == 0 then
-    if (git(root, { "status", "--porcelain" }) or "") ~= "" then
-      Snacks.notify(("No commits that aren't on `%s`, showing uncommitted changes"):format(base), { title = "CodeDiff" })
-      vim.cmd("CodeDiff")
-    else
-      Snacks.notify(("No commits that aren't on `%s` and no uncommitted changes"):format(base), { title = "CodeDiff" })
-    end
+  local dirty = (git(root, { "status", "--porcelain" }) or "") ~= ""
+  if count == 0 and not dirty then
+    Snacks.notify(("No commits that aren't on `%s` and no uncommitted changes"):format(base), { title = "CodeDiff" })
     return
   end
-  Snacks.notify(("%d commit%s since `%s`"):format(count, count == 1 and "" or "s", base), { title = "CodeDiff" })
-  vim.cmd({ cmd = "CodeDiff", args = { "history", base .. "..HEAD", "--reverse" } })
+  return { base = base, count = count, dirty = dirty }
+end
+
+local function plural(n)
+  return ("%d commit%s"):format(n, n == 1 and "" or "s")
+end
+
+-- Step through the current branch's commits (oldest first) that aren't on the
+-- default branch. A branch with no commits of its own yet shows its uncommitted
+-- changes instead. Past revisions are read-only copies without LSP.
+local function codediff_branch_history()
+  local info = branch_info()
+  if not info then
+    return
+  elseif info.count == 0 then
+    Snacks.notify(("No commits that aren't on `%s`, showing uncommitted changes"):format(info.base), { title = "CodeDiff" })
+    vim.cmd("CodeDiff")
+    return
+  end
+  Snacks.notify(("%s since `%s`"):format(plural(info.count), info.base), { title = "CodeDiff" })
+  vim.cmd({ cmd = "CodeDiff", args = { "history", info.base .. "..HEAD", "--reverse" } })
+end
+
+-- Review everything the current branch changes (its commits plus uncommitted
+-- edits) file by file against where it forked from the default branch. The
+-- right-hand pane is the real working-tree file, so LSP works there.
+local function codediff_branch_review()
+  local info = branch_info()
+  if not info then
+    return
+  end
+  local what = info.count > 0 and (plural(info.count) .. (info.dirty and " + uncommitted changes" or ""))
+    or "uncommitted changes"
+  Snacks.notify(("Reviewing %s since `%s`"):format(what, info.base), { title = "CodeDiff" })
+  vim.cmd({ cmd = "CodeDiff", args = { info.base .. "..." } })
 end
 
 return {
@@ -84,6 +114,7 @@ return {
       { "<leader>gvc", ":CodeDiff history<CR>", mode = "x", desc = "CodeDiff Selection History" },
       { "<leader>gvd", codediff_pick_commits, desc = "CodeDiff Pick Two Commits" },
       { "<leader>gvb", codediff_branch_history, desc = "CodeDiff Branch History" },
+      { "<leader>gvr", codediff_branch_review, desc = "CodeDiff Review Branch" },
     },
     opts = {
       explorer = {

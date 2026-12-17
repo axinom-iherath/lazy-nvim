@@ -12,6 +12,16 @@ end
 
 local lazygit_buf ---@type integer?
 
+-- <c-y> in the git log pickers copies the commit hash under the cursor to the
+-- system clipboard (their <CR> checks the commit out).
+local git_log_yank = {
+  actions = { yank_commit = { action = "yank", field = "commit", reg = "+" } },
+  win = {
+    input = { keys = { ["<c-y>"] = { "yank_commit", mode = { "n", "i" }, desc = "Copy Commit Hash" } } },
+    list = { keys = { ["<c-y>"] = { "yank_commit", desc = "Copy Commit Hash" } } },
+  },
+}
+
 function _G.LazygitEditPrepare()
   local cur = vim.api.nvim_get_current_win()
   if vim.bo[vim.api.nvim_win_get_buf(cur)].buftype ~= "terminal" then
@@ -57,6 +67,11 @@ return {
         },
       },
       picker = {
+        sources = {
+          git_log = git_log_yank,
+          git_log_file = git_log_yank,
+          git_log_line = git_log_yank,
+        },
         formatters = {
           file = {
             min_width = 80,

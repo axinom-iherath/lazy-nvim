@@ -30,18 +30,39 @@ local function codediff_pick_commits()
   })
 end
 
--- Step through the current branch's commits (oldest first) since the branch
--- it forked from, detected automatically (see lua/utils/branch_base.lua).
+-- Step through the current branch's commits (oldest first) that aren't on the
+-- default branch (origin/HEAD, e.g. origin/master). A branch with no commits of
+-- its own yet shows its uncommitted changes instead.
 local function codediff_branch_history()
-  local branch_base = require("utils.branch_base")
-  local root = branch_base.root()
+  local function git(dir, args)
+    local res = vim.system(vim.list_extend({ "git", "-C", dir }, args), { text = true }):wait()
+    return res.code == 0 and vim.trim(res.stdout) or nil
+  end
+  -- Same repo CodeDiff uses: the current file's, else cwd's.
+  local file = vim.api.nvim_buf_get_name(0)
+  local dir = file ~= "" and vim.uv.fs_stat(file) and vim.fs.dirname(file) or vim.fn.getcwd()
+  local root = git(dir, { "rev-parse", "--show-toplevel" }) or git(vim.fn.getcwd(), { "rev-parse", "--show-toplevel" })
   if not root then
     Snacks.notify.warn("Not in a git repository", { title = "CodeDiff" })
     return
   end
-  local base, count, err = branch_base.find(root)
+  -- origin/HEAD isn't always set (`git remote set-head origin -a` sets it).
+  local base = git(root, { "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD" })
+  for _, ref in ipairs({ "origin/main", "origin/master", "main", "master" }) do
+    base = base or (git(root, { "rev-parse", "--verify", "-q", ref }) and ref)
+  end
   if not base then
-    Snacks.notify.warn(err, { title = "CodeDiff" })
+    Snacks.notify.warn("Couldn't find the default branch", { title = "CodeDiff" })
+    return
+  end
+  local count = tonumber(git(root, { "rev-list", "--count", base .. "..HEAD" }) or "0")
+  if count == 0 then
+    if (git(root, { "status", "--porcelain" }) or "") ~= "" then
+      Snacks.notify(("No commits that aren't on `%s`, showing uncommitted changes"):format(base), { title = "CodeDiff" })
+      vim.cmd("CodeDiff")
+    else
+      Snacks.notify(("No commits that aren't on `%s` and no uncommitted changes"):format(base), { title = "CodeDiff" })
+    end
     return
   end
   Snacks.notify(("%d commit%s since `%s`"):format(count, count == 1 and "" or "s", base), { title = "CodeDiff" })
@@ -62,7 +83,7 @@ return {
       { "<leader>gvc", "<Cmd>CodeDiff history %<CR>", desc = "CodeDiff Current File History" },
       { "<leader>gvc", ":CodeDiff history<CR>", mode = "x", desc = "CodeDiff Selection History" },
       { "<leader>gvd", codediff_pick_commits, desc = "CodeDiff Pick Two Commits" },
-      { "<leader>gvb", codediff_branch_history, desc = "CodeDiff Branch History (since fork point)" },
+      { "<leader>gvb", codediff_branch_history, desc = "CodeDiff Branch History" },
     },
     opts = {
       explorer = {

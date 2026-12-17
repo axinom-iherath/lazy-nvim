@@ -12,10 +12,21 @@ end
 
 local lazygit_buf ---@type integer?
 
--- <c-y> in the git log pickers copies the commit hash under the cursor to the
--- system clipboard (their <CR> checks the commit out).
+-- <c-y> in the git log pickers copies the full hash of the commit under the
+-- cursor to the system clipboard (their <CR> checks the commit out). The picker
+-- only shows the short hash, so the full one is looked up with git.
+local function yank_commit(_, item)
+  if not (item and item.commit) then
+    return
+  end
+  local res = vim.system({ "git", "rev-parse", "--verify", item.commit .. "^{commit}" }, { cwd = item.cwd, text = true }):wait()
+  local hash = res.code == 0 and vim.trim(res.stdout) or item.commit
+  vim.fn.setreg("+", hash)
+  Snacks.notify(("Copied `%s`"):format(hash), { title = "Git Log" })
+end
+
 local git_log_yank = {
-  actions = { yank_commit = { action = "yank", field = "commit", reg = "+" } },
+  actions = { yank_commit = yank_commit },
   win = {
     input = { keys = { ["<c-y>"] = { "yank_commit", mode = { "n", "i" }, desc = "Copy Commit Hash" } } },
     list = { keys = { ["<c-y>"] = { "yank_commit", desc = "Copy Commit Hash" } } },

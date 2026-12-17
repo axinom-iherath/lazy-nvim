@@ -30,6 +30,24 @@ local function codediff_pick_commits()
   })
 end
 
+-- Step through the current branch's commits (oldest first) since the branch
+-- it forked from, detected automatically (see lua/utils/branch_base.lua).
+local function codediff_branch_history()
+  local branch_base = require("utils.branch_base")
+  local root = branch_base.root()
+  if not root then
+    Snacks.notify.warn("Not in a git repository", { title = "CodeDiff" })
+    return
+  end
+  local base, count, err = branch_base.find(root)
+  if not base then
+    Snacks.notify.warn(err, { title = "CodeDiff" })
+    return
+  end
+  Snacks.notify(("%d commit%s since `%s`"):format(count, count == 1 and "" or "s", base), { title = "CodeDiff" })
+  vim.cmd({ cmd = "CodeDiff", args = { "history", base .. "..HEAD", "--reverse" } })
+end
+
 return {
   -- { "akinsho/git-conflict.nvim", version = "*", config = true },
   -- { "ruifm/gitlinker.nvim", dependencies = { "nvim-lua/plenary.nvim" }, config = true },
@@ -44,6 +62,7 @@ return {
       { "<leader>gvc", "<Cmd>CodeDiff history %<CR>", desc = "CodeDiff Current File History" },
       { "<leader>gvc", ":CodeDiff history<CR>", mode = "x", desc = "CodeDiff Selection History" },
       { "<leader>gvd", codediff_pick_commits, desc = "CodeDiff Pick Two Commits" },
+      { "<leader>gvb", codediff_branch_history, desc = "CodeDiff Branch History (since fork point)" },
     },
     opts = {
       explorer = {

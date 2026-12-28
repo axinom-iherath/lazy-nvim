@@ -77,6 +77,17 @@ end
 return {
   {
     "folke/snacks.nvim",
+    init = function()
+      -- Snacks starts indent guides when the first normal file is opened, so they
+      -- were missing when going straight from the dashboard to a codediff view.
+      vim.api.nvim_create_autocmd("User", {
+        pattern = "VeryLazy",
+        once = true,
+        callback = function()
+          Snacks.indent.enable()
+        end,
+      })
+    end,
     opts = {
       indent = { filter = guides_filter("snacks_indent") },
       scope = { filter = guides_filter("snacks_scope") },

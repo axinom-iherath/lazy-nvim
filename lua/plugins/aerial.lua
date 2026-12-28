@@ -1,8 +1,8 @@
--- JS/TS symbols: vtsls reports `const fn = () => {}` as a Variable, and LazyVim's
+-- JS/TS symbols: tsc (like vtsls) reports `const fn = () => {}` as a Variable, and LazyVim's
 -- kind filter hides Variables, so arrow-function handlers were missing from
 -- <leader>ss (and from Aerial once its LSP backend took over). Aerial's Tree-sitter
--- backend reports them as Functions and is ready before vtsls, so it goes first for
--- these filetypes, and <leader>ss opens Aerial in buffers where vtsls is attached.
+-- backend reports them as Functions and is ready before the server, so it goes first for
+-- these filetypes, and <leader>ss opens Aerial in buffers where tsc is attached.
 local ts_first = { "treesitter", "lsp" }
 
 return {
@@ -38,7 +38,7 @@ return {
     "neovim/nvim-lspconfig",
     opts = {
       servers = {
-        vtsls = {
+        tsc = {
           keys = {
             {
               "<leader>ss",

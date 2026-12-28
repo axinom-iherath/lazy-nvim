@@ -12,6 +12,18 @@ require("lazy").setup({
     -- import LazyVim plugins
     { "LazyVim/LazyVim", import = "lazyvim.plugins" },
 
+    -- The Vue extra crashes when vtsls isn't the TypeScript server, because
+    -- vtsls has no filetypes to add "vue" to. Import it here rather than in
+    -- lazyvim.json so this runs first. https://github.com/LazyVim/LazyVim/issues/7256
+    {
+      "neovim/nvim-lspconfig",
+      opts = function(_, opts)
+        opts.servers.vtsls = opts.servers.vtsls or {}
+        opts.servers.vtsls.filetypes = opts.servers.vtsls.filetypes or {}
+      end,
+    },
+    { import = "lazyvim.plugins.extras.lang.vue" },
+
     -- import/override with your plugins
     { import = "plugins" },
   },

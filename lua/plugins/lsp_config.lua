@@ -18,6 +18,14 @@ local function reference_key(lhs, count, cycle, desc)
   }
 end
 
+-- Formatting comes from conform (prettier / oxfmt), not the TypeScript servers.
+local function disable_formatting(server)
+  Snacks.util.lsp.on({ name = server }, function(_, client)
+    client.server_capabilities.documentFormattingProvider = false
+    client.server_capabilities.documentRangeFormattingProvider = false
+  end)
+end
+
 return {
   {
     "neovim/nvim-lspconfig",
@@ -95,16 +103,19 @@ return {
         },
         tilt_ls = {},
         buf_ls = {},
-        harper_ls = {},
+        -- Disabled explicitly: Mason starts any installed server that isn't.
+        harper_ls = {
+          enabled = false,
+        },
         cspell_ls = {},
+        -- Only for Vue files: tsc can't load the Vue TypeScript plugin.
+        vtsls = {
+          enabled = true,
+        },
       },
       setup = {
-        vtsls = function()
-          Snacks.util.lsp.on({ name = "vtsls" }, function(_, client)
-            client.server_capabilities.documentFormattingProvider = false
-            client.server_capabilities.documentRangeFormattingProvider = false
-          end)
-        end,
+        tsc = disable_formatting,
+        vtsls = disable_formatting,
       },
     },
   },

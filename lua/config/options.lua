@@ -20,6 +20,11 @@ vim.g.root_spec = {
   "cwd",
 }
 
+-- Language servers: EmmyLua instead of LuaLS, and TypeScript 7's native server
+-- instead of vtsls
+vim.g.lazyvim_lua_lsp = "emmylua_ls"
+vim.g.lazyvim_ts_lsp = "tsc"
+
 -- eslint
 vim.g.lazyvim_eslint_auto_format = false
 vim.g.lazyvim_prettier_needs_config = true

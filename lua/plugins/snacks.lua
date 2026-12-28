@@ -64,10 +64,22 @@ function _G.LazygitEditDone(line)
   return ""
 end
 
+-- Snacks only draws indent guides and the scope line in normal file buffers.
+-- Also allow codediff's read-only panes for past revisions (codediff://...).
+local function guides_filter(name)
+  return function(buf)
+    return vim.g[name] ~= false
+      and vim.b[buf][name] ~= false
+      and (vim.bo[buf].buftype == "" or vim.startswith(vim.api.nvim_buf_get_name(buf), "codediff://"))
+  end
+end
+
 return {
   {
     "folke/snacks.nvim",
     opts = {
+      indent = { filter = guides_filter("snacks_indent") },
+      scope = { filter = guides_filter("snacks_scope") },
       lazygit = {
         config = {
           os = {

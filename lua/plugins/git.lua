@@ -99,6 +99,37 @@ local function codediff_branch_review()
   vim.cmd({ cmd = "CodeDiff", args = { info.base .. "..." } })
 end
 
+-- Show the full message, author, dates and changed files of the commit under
+-- the cursor in CodeDiff's history list (on a file, the commit it's listed
+-- under). CodeDiff has no option for this, so it reads the list's internal tree.
+local function codediff_commit_details()
+  local panel = require("codediff.ui.lifecycle").get_panel(vim.api.nvim_get_current_tabpage())
+  local node = panel and panel.view and panel.view.tree and panel.view.tree:get_node()
+  local data = node and node.data or {}
+  local hash = data.hash or data.commit_hash
+  if not hash then
+    return Snacks.notify.warn("No commit under the cursor", { title = "CodeDiff" })
+  end
+  local dir = data.git_root or panel.view.data.git_root
+  local width = math.min(100, vim.o.columns - 4)
+  local text = git(dir, { "show", "--no-color", "--stat=" .. width, "--format=fuller", hash })
+  if not text then
+    return Snacks.notify.error("Couldn't read commit " .. hash, { title = "CodeDiff" })
+  end
+  local lines = vim.split(text, "\n")
+  Snacks.win({
+    title = " Commit " .. hash:sub(1, 10) .. " ",
+    title_pos = "center",
+    border = "rounded",
+    text = lines,
+    ft = "git",
+    width = width,
+    height = math.min(#lines, math.floor(vim.o.lines * 0.8)),
+    wo = { wrap = true, linebreak = true },
+    keys = { q = "close", ["<Esc>"] = "close" },
+  })
+end
+
 return {
   -- { "akinsho/git-conflict.nvim", version = "*", config = true },
   -- { "ruifm/gitlinker.nvim", dependencies = { "nvim-lua/plenary.nvim" }, config = true },
@@ -116,6 +147,15 @@ return {
       { "<leader>gvb", codediff_branch_history, desc = "CodeDiff Branch History" },
       { "<leader>gvr", codediff_branch_review, desc = "CodeDiff Review Branch" },
     },
+    init = function()
+      vim.api.nvim_create_autocmd("FileType", {
+        group = vim.api.nvim_create_augroup("user_codediff_history", { clear = true }),
+        pattern = "codediff-history",
+        callback = function(ev)
+          vim.keymap.set("n", "K", codediff_commit_details, { buffer = ev.buf, desc = "Show commit details" })
+        end,
+      })
+    end,
     opts = {
       explorer = {
         view_mode = "tree",

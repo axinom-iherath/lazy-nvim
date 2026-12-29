@@ -9,7 +9,8 @@ return {
     opts = {
       matchparen = {
         -- show the matching line in a popup when the match is off screen
-        offscreen = { method = "popup" },
+        -- (full width, so it cleanly covers a treesitter-context line at the top)
+        offscreen = { method = "popup", fullwidth = true },
         -- highlight after a short pause instead of on every cursor move
         deferred = 1,
       },

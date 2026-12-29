@@ -23,8 +23,28 @@ vim.keymap.set("n", "<leader>cL", "<cmd>LspRestart<cr>", { silent = true })
 -- Copy the current file's absolute path (:CopyPath is defined in autocmds.lua)
 vim.keymap.set("n", "<leader>fP", "<cmd>CopyPath<cr>", { desc = "Copy File Path" })
 
+-- Location of the visual selection, with columns when it's characterwise:
+--   v: file.lua:12:5-9 or file.lua:12:5-20:3     V, <C-v>: file.lua:12-20
+local function selection_location(path)
+  local s, e = vim.fn.getpos("v"), vim.fn.getpos(".")
+  if s[2] > e[2] or (s[2] == e[2] and s[3] > e[3]) then
+    s, e = e, s
+  end
+  local sl, el = s[2], e[2]
+  if vim.fn.mode() ~= "v" then
+    return sl == el and ("%s:%d"):format(path, sl) or ("%s:%d-%d"):format(path, sl, el)
+  end
+  -- After `$` the column is past the end of the line.
+  local sc = math.max(1, math.min(s[3], #vim.fn.getline(sl)))
+  local ec = math.max(1, math.min(e[3], #vim.fn.getline(el)))
+  if sl ~= el then
+    return ("%s:%d:%d-%d:%d"):format(path, sl, sc, el, ec)
+  end
+  return sc == ec and ("%s:%d:%d"):format(path, sl, sc) or ("%s:%d:%d-%d"):format(path, sl, sc, ec)
+end
+
 -- Copy the code location to the clipboard, e.g. to paste into a prompt:
---   normal: /abs/path/file.lua:12:5     visual: /abs/path/file.lua:12-20
+--   normal: /abs/path/file.lua:12:5     visual: see selection_location()
 vim.keymap.set({ "n", "x" }, "<leader>fy", function()
   local path = vim.fn.expand("%:p")
   if path == "" then
@@ -32,11 +52,7 @@ vim.keymap.set({ "n", "x" }, "<leader>fy", function()
   end
   local loc
   if vim.fn.mode():match("[vV\22]") then
-    local s, e = vim.fn.line("v"), vim.fn.line(".")
-    if s > e then
-      s, e = e, s
-    end
-    loc = s == e and ("%s:%d"):format(path, s) or ("%s:%d-%d"):format(path, s, e)
+    loc = selection_location(path)
     vim.cmd("normal! \27") -- leave visual mode
   else
     loc = ("%s:%d:%d"):format(path, vim.fn.line("."), vim.fn.col("."))
@@ -46,7 +62,7 @@ vim.keymap.set({ "n", "x" }, "<leader>fy", function()
 end, { desc = "Copy File Location" })
 
 -- Copy the selection with its location, as a fenced code block:
---   /abs/path/file.scss:40-45
+--   /abs/path/file.scss:40-45 (location as in <leader>fy)
 --   ```scss
 --   <selected text>
 --   ```
@@ -56,12 +72,8 @@ vim.keymap.set("x", "<leader>fY", function()
   if path == "" then
     path = "[No Name]"
   end
-  local mode = vim.fn.mode()
-  local s, e = vim.fn.line("v"), vim.fn.line(".")
-  if s > e then
-    s, e = e, s
-  end
-  local lines = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."), { type = mode })
+  local loc = selection_location(path)
+  local lines = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."), { type = vim.fn.mode() })
   vim.cmd("normal! \27") -- leave visual mode
   local text = table.concat(lines, "\n")
   -- Use a fence longer than any run of backticks in the text, so it can't close early.
@@ -70,7 +82,6 @@ vim.keymap.set("x", "<leader>fY", function()
     longest = math.max(longest, #run)
   end
   local fence = string.rep("`", longest + 1)
-  local loc = s == e and ("%s:%d"):format(path, s) or ("%s:%d-%d"):format(path, s, e)
   vim.fn.setreg("+", ("%s\n%s%s\n%s\n%s\n"):format(loc, fence, vim.bo.filetype, text, fence))
   vim.notify(("Copied %s with %d line%s"):format(loc, #lines, #lines == 1 and "" or "s"))
 end, { desc = "Copy Selection with Location" })

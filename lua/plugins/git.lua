@@ -99,18 +99,29 @@ local function codediff_branch_review()
   vim.cmd({ cmd = "CodeDiff", args = { info.base .. "..." } })
 end
 
--- Show the full message, author, dates and changed files of the commit under
--- the cursor in CodeDiff's history list (on a file, the commit it's listed
--- under). CodeDiff has no option for this, so it reads the list's internal tree.
-local function codediff_commit_details()
+-- The commit under the cursor in CodeDiff's history list (on a file, the commit
+-- it's listed under), its repo, and the list itself. CodeDiff has no API for
+-- this, so it reads the list's internal tree.
+local function codediff_commit_under_cursor()
   local panel = require("codediff.ui.lifecycle").get_panel(vim.api.nvim_get_current_tabpage())
-  local node = panel and panel.view and panel.view.tree and panel.view.tree:get_node()
+  local history = panel and panel.name == "history" and panel.view
+  local node = history and history.tree:get_node()
   local data = node and node.data or {}
   local hash = data.hash or data.commit_hash
   if not hash then
-    return Snacks.notify.warn("No commit under the cursor", { title = "CodeDiff" })
+    Snacks.notify.warn("No commit under the cursor", { title = "CodeDiff" })
+    return
   end
-  local dir = data.git_root or panel.view.data.git_root
+  return hash, history.data.git_root, history, data
+end
+
+-- Show the full message, author, dates and changed files of the commit under
+-- the cursor.
+local function codediff_commit_details()
+  local hash, dir = codediff_commit_under_cursor()
+  if not hash then
+    return
+  end
   local width = math.min(100, vim.o.columns - 4)
   local text = git(dir, { "show", "--no-color", "--stat=" .. width, "--format=fuller", hash })
   if not text then
@@ -127,6 +138,97 @@ local function codediff_commit_details()
     height = math.min(#lines, math.floor(vim.o.lines * 0.8)),
     wo = { wrap = true, linebreak = true },
     keys = { q = "close", ["<Esc>"] = "close" },
+  })
+end
+
+-- Open a commit's file in the current CodeDiff history view with the cursor at pos.
+local function codediff_open_at(history, hash, file, pos)
+  local tab = history.tabpage
+  local function select()
+    local info = { path = file }
+    for _, f in ipairs(history.data.files[hash] or {}) do
+      info = f.path == file and f or info
+    end
+    history.on_file_select({
+      path = file,
+      old_path = info.old_path,
+      status = info.status,
+      commit_hash = hash,
+      git_root = history.data.git_root,
+    }, { no_jump = true })
+    -- The diff loads in the background: move the cursor once it's there.
+    local tries = 0
+    local function jump()
+      local session = require("codediff.ui.lifecycle").get_session(tab)
+      if not session or tab ~= vim.api.nvim_get_current_tabpage() then
+        return
+      end
+      local win = session.modified_win
+      if session.refresh and not session.refresh.loading and win and vim.api.nvim_win_is_valid(win) then
+        local last = vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(win))
+        vim.api.nvim_set_current_win(win)
+        vim.api.nvim_win_set_cursor(win, { math.min(pos[1], last), pos[2] })
+        vim.cmd("normal! zzzv")
+      elseif tries < 100 then
+        tries = tries + 1
+        vim.defer_fn(jump, 30)
+      end
+    end
+    jump()
+  end
+  local node = history.tree:get_node("commit:" .. hash)
+  if history.is_single_file_mode or not node then
+    select()
+  else
+    history.load_commit_files(node, vim.schedule_wrap(select))
+  end
+end
+
+-- The normal grep picker, limited to the files changed by the commit under the
+-- cursor, as they were in that commit. ripgrep needs real files, so they're
+-- extracted (read-only) to a temp folder that Neovim removes on exit.
+local function codediff_commit_grep()
+  local hash, root, history, data = codediff_commit_under_cursor()
+  if not hash then
+    return
+  end
+  local files ---@type string[]
+  if history.is_single_file_mode then
+    files = { data.file_path or history.data.opts.file_path }
+  else
+    -- The files CodeDiff lists, minus deleted ones: they don't exist in this commit.
+    local args = { "diff-tree", "--root", "--no-commit-id", "--name-only", "--diff-filter=d", "-r", "-z", hash }
+    local out = git(root, args) or ""
+    files = vim.split(out, "\0", { trimempty = true })
+  end
+  if #files == 0 then
+    return Snacks.notify.warn("This commit has no files to search", { title = "CodeDiff" })
+  end
+  local dir = vim.fn.tempname()
+  local tar = dir .. ".tar"
+  vim.fn.mkdir(dir, "p")
+  local archive = { "--literal-pathspecs", "archive", "--format=tar", "-o", tar, hash, "--" }
+  local ok = git(root, vim.list_extend(archive, files))
+    and vim.system({ "tar", "-xf", tar, "-C", dir }):wait().code == 0
+  vim.fn.delete(tar)
+  if not ok then
+    return Snacks.notify.error("Couldn't read the files of commit " .. hash, { title = "CodeDiff" })
+  end
+  vim.system({ "find", dir, "-type", "f", "-exec", "chmod", "a-w", "{}", "+" }):wait()
+  Snacks.picker.grep({
+    title = "Grep commit " .. hash:sub(1, 10),
+    cwd = dir,
+    -- the commit's dotfiles and ignored files count too
+    hidden = true,
+    ignored = true,
+    confirm = function(picker, item)
+      picker:close()
+      if item then
+        vim.schedule(function()
+          codediff_open_at(history, hash, item.file, item.pos)
+        end)
+      end
+    end,
   })
 end
 
@@ -153,6 +255,7 @@ return {
         pattern = "codediff-history",
         callback = function(ev)
           vim.keymap.set("n", "K", codediff_commit_details, { buffer = ev.buf, desc = "Show commit details" })
+          vim.keymap.set("n", "<leader>/", codediff_commit_grep, { buffer = ev.buf, desc = "Grep Commit Files" })
         end,
       })
     end,

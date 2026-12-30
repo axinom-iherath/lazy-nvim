@@ -24,10 +24,12 @@ return {
         octo = true,
         render_markdown = true,
       },
-      -- transparent_background removes the treesitter-context header's background, so
-      -- it blends into the code. Give it back, with an underline that's visible.
       custom_highlights = function(colors)
         return {
+          -- The default cursor line is nearly the background color
+          CursorLine = { bg = colors.crust },
+          -- transparent_background removes the treesitter-context header's background, so
+          -- it blends into the code. Give it back, with an underline that's visible.
           TreesitterContext = { bg = colors.mantle },
           TreesitterContextLineNumber = { bg = colors.mantle },
           TreesitterContextBottom = { sp = colors.surface2, style = { "underline" } },
